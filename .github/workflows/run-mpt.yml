@@ -1,0 +1,70 @@
+name: Run MoneyPrinterTurbo (Gemini)
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Topik / fakta singkat"
+        required: true
+        default: "3 fakta unik tentang luar angkasa"
+
+jobs:
+  build-video:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+
+      - name: Prepare config.toml from example (without committing secrets)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cp config.example.toml config.toml
+          python - <<'PY'
+          import os, re
+          path = "config.toml"
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          text = re.sub(r'(?m)^llm_provider\s*=.*', 'llm_provider = "gemini"', text)
+          key = os.environ.get("GEMINI_API_KEY", "")
+          if re.search(r'(?m)^gemini_api_key\s*=.*', text):
+              text = re.sub(r'(?m)^gemini_api_key\s*=.*', f'gemini_api_key = "{key}"', text)
+          else:
+              text += f'\ngemini_api_key = "{key}"\n'
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          PY
+
+      - name: Run MoneyPrinterTurbo (sesuaikan entrypoint repo)
+        env:
+          VIDEO_TOPIC: ${{ inputs.topic }}
+        run: |
+          echo "Cek struktur CLI/script sebelum jalan:"
+          ls -la
+          # Ganti perintah di bawah sesuai CLI/entrypoint resmi di versi MoneyPrinterTurbo kamu
+          # Contoh: python main.py --help
+
+      - name: Upload MP4 artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moneyprinterturbo-output
+          path: |
+            **/*.mp4
+          if-no-files-found: ignore
