@@ -36,12 +36,31 @@ jobs:
           path = "config.toml"
           with open(path, "r", encoding="utf-8") as f:
               text = f.read()
-          text = re.sub(r'(?m)^llm_provider\s*=.*', 'llm_provider = "gemini"', text)
+
           key = os.environ.get("GEMINI_API_KEY", "")
-          if re.search(r'(?m)^gemini_api_key\s*=.*', text):
-              text = re.sub(r'(?m)^gemini_api_key\s*=.*', f'gemini_api_key = "{key}"', text)
-          else:
+          model = "gemini-2.5-flash"
+
+          def set_key(src, names, value):
+              val = f'"{value}"'
+              for name in names:
+                  pattern = rf'(?m)^({name}\s*=\s*).*$'
+                  if re.search(pattern, src):
+                      return re.sub(pattern, rf'\g<1>{val}', src), True
+              return src, False
+
+          text, _ = set_key(text, ["llm_provider"], "gemini")
+          text, found_key = set_key(text, ["gemini_api_key"], key)
+          if not found_key:
               text += f'\ngemini_api_key = "{key}"\n'
+
+          text, found_model = set_key(
+              text,
+              ["gemini_model_name", "gemini_model", "model_name"],
+              model,
+          )
+          if not found_model:
+              text += f'\ngemini_model_name = "{model}"\n'
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(text)
           PY
